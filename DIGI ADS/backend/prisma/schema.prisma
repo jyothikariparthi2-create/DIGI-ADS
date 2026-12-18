@@ -1,0 +1,425 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PublicationStatus {
+  published
+  draft
+  expired
+  archived
+}
+
+enum AdminRole {
+  super_admin
+  editor
+}
+
+enum PaymentStatus {
+  Created
+  Pending
+  Successful
+  Failed
+  Cancelled
+  Refunded
+}
+
+enum RefundStatus {
+  Requested
+  Pending
+  Processed
+  Failed
+}
+
+enum PaymentMethod {
+  PhonePeManual
+  Razorpay
+}
+
+enum JobApplicationStatus {
+  Submitted
+  UnderReview
+  Shortlisted
+  Rejected
+  Hired
+}
+
+enum JobApplicationFileKind {
+  Resume
+  PaymentScreenshot
+}
+
+model AdminUser {
+  id               String               @id @default(cuid())
+  name             String
+  email            String               @unique
+  passwordHash     String
+  role             AdminRole            @default(editor)
+  avatarUrl        String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  activities       AdminActivity[]
+  reviewedPayments PaymentTransaction[] @relation("ManualPaymentReviewer")
+}
+
+model SiteSettings {
+  id                      String   @id @default("global")
+  siteName                String
+  contactEmail            String
+  phoneNumber             String
+  enableExternalRedirects Boolean  @default(true)
+  updatedAt               DateTime @updatedAt
+}
+
+model JobCategory {
+  id          String                @id @default(cuid())
+  name        String                @unique
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  jobs        JobAdvertisement[]
+  internships Internship[]
+  walkIns     WalkInInterview[]
+  campaigns   RecruitmentCampaign[]
+}
+
+model Company {
+  id           String                @id @default(cuid())
+  slug         String                @unique
+  name         String
+  contactEmail String?
+  logo         String
+  industry     String
+  website      String
+  headquarters String
+  size         String
+  foundedYear  Int
+  description  String                @db.Text
+  isVerified   Boolean               @default(false)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  jobs         JobAdvertisement[]
+  internships  Internship[]
+  walkIns      WalkInInterview[]
+  campaigns    RecruitmentCampaign[]
+  drives       RecruitmentDrive[]
+
+  @@index([industry])
+  @@index([headquarters])
+}
+
+model JobAdvertisement {
+  id                     String                   @id @default(cuid())
+  slug                   String                   @unique
+  title                  String
+  companyId              String
+  description            String                   @db.Text
+  responsibilities       String[]                 @default([])
+  requiredSkills         String[]                 @default([])
+  qualifications         String[]                 @default([])
+  experienceRange        String
+  salaryRange            String
+  location               String
+  employmentType         String
+  workMode               String
+  category               String
+  postedDate             DateTime                 @db.Date
+  applicationDeadline    DateTime                 @db.Date
+  officialApplicationUrl String                   @db.Text
+  isFeatured             Boolean                  @default(false)
+  status                 PublicationStatus        @default(draft)
+  viewCount              Int                      @default(0)
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  company                Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jobCategory            JobCategory              @relation(fields: [category], references: [name], onDelete: Restrict, onUpdate: Cascade)
+  externalApplications   ExternalJobApplication[]
+
+  @@index([status, postedDate])
+  @@index([companyId, status])
+  @@index([category, status])
+  @@index([applicationDeadline])
+  @@index([location])
+}
+
+model ExternalJobApplication {
+  id                String           @id @default(cuid())
+  jobId             String
+  trackingTokenHash String           @unique
+  createdAt         DateTime         @default(now())
+  submittedAt       DateTime?
+  job               JobAdvertisement @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([jobId, submittedAt])
+}
+
+model Internship {
+  id                     String            @id @default(cuid())
+  slug                   String            @unique
+  title                  String
+  companyId              String
+  stipend                String
+  duration               String
+  location               String
+  workMode               String
+  category               String
+  requiredSkills         String[]          @default([])
+  postedDate             DateTime          @db.Date
+  applicationDeadline    DateTime          @db.Date
+  officialApplicationUrl String            @db.Text
+  status                 PublicationStatus @default(draft)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  company                Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jobCategory            JobCategory       @relation(fields: [category], references: [name], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([status, postedDate])
+  @@index([companyId, status])
+  @@index([category, status])
+  @@index([applicationDeadline])
+  @@index([location])
+}
+
+model WalkInInterview {
+  id                      String            @id @default(cuid())
+  slug                    String            @unique
+  title                   String
+  companyId               String
+  interviewDate           DateTime          @db.Date
+  interviewTime           String
+  venue                   String            @db.Text
+  city                    String
+  experienceRange         String
+  requiredSkills          String[]          @default([])
+  contactPerson           String?
+  officialNotificationUrl String            @db.Text
+  status                  PublicationStatus @default(draft)
+  salaryRange             String?
+  description             String?           @db.Text
+  postedDate              DateTime?         @db.Date
+  lastDateToAttend        DateTime?         @db.Date
+  category                String?
+  documentsRequired       String[]          @default([])
+  interviewProcess        String?           @db.Text
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+  company                 Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jobCategory             JobCategory?      @relation(fields: [category], references: [name], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([status, interviewDate])
+  @@index([companyId, status])
+  @@index([category, status])
+  @@index([city])
+}
+
+model RecruitmentCampaign {
+  id                     String            @id @default(cuid())
+  slug                   String            @unique
+  title                  String
+  companyId              String
+  bannerImage            String?
+  description            String            @db.Text
+  fullDescription        String?           @db.Text
+  startDate              DateTime          @db.Date
+  endDate                DateTime          @db.Date
+  locations              String[]          @default([])
+  recruitmentMode        String
+  jobRoles               String[]          @default([])
+  numberOfOpenings       Int?
+  experienceRange        String
+  eligibilityCriteria    String[]          @default([])
+  requiredSkills         String[]          @default([])
+  recruitmentProcess     String?           @db.Text
+  officialApplicationUrl String?           @db.Text
+  isFeatured             Boolean           @default(false)
+  status                 PublicationStatus @default(draft)
+  campaignStatus         String?
+  viewCount              Int               @default(0)
+  postedDate             DateTime          @db.Date
+  category               String?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  company                Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  jobCategory            JobCategory?      @relation(fields: [category], references: [name], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([status, postedDate])
+  @@index([companyId, status])
+  @@index([startDate, endDate])
+  @@index([category, status])
+}
+
+model RecruitmentDrive {
+  id                      String            @id @default(cuid())
+  slug                    String            @unique
+  title                   String
+  companyId               String
+  bannerImage             String?
+  driveDate               DateTime          @db.Date
+  locations               String[]          @default([])
+  eligibleBatches         String[]          @default([])
+  rolesCount              Int
+  description             String            @db.Text
+  officialRegistrationUrl String            @db.Text
+  status                  PublicationStatus @default(draft)
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+  company                 Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([companyId, status])
+  @@index([status, driveDate])
+}
+
+model PromotionalAdvertisement {
+  id               String            @id @default(cuid())
+  slug             String            @unique
+  title            String
+  organizationName String
+  bannerImage      String
+  thumbnailImage   String?
+  description      String            @db.Text
+  fullDescription  String?           @db.Text
+  category         String
+  benefits         String[]          @default([])
+  startDate        DateTime          @db.Date
+  expiryDate       DateTime          @db.Date
+  externalUrl      String?           @db.Text
+  isFeatured       Boolean           @default(false)
+  status           PublicationStatus @default(draft)
+  viewCount        Int               @default(0)
+  postedDate       DateTime          @db.Date
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([status, postedDate])
+  @@index([category, status])
+  @@index([expiryDate])
+}
+
+model PromotionalAd {
+  id             String   @id @default(cuid())
+  title          String
+  subtitle       String
+  advertiserName String
+  imageUrl       String   @db.Text
+  targetUrl      String   @db.Text
+  placement      String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([placement, isActive])
+}
+
+model ClickEvent {
+  id         String   @id @default(cuid())
+  entityType String
+  entityId   String
+  targetUrl  String   @db.Text
+  timestamp  DateTime @default(now())
+
+  @@index([entityType, entityId, timestamp])
+  @@index([timestamp])
+}
+
+model ViewEvent {
+  id         String   @id @default(cuid())
+  entityType String
+  entityId   String
+  timestamp  DateTime @default(now())
+
+  @@index([entityType, entityId, timestamp])
+  @@index([timestamp])
+}
+
+model AdminActivity {
+  id         String     @id @default(cuid())
+  entityType String
+  action     String
+  entityId   String?
+  title      String
+  actorId    String?
+  createdAt  DateTime   @default(now())
+  actor      AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([createdAt])
+  @@index([entityType, entityId, createdAt])
+}
+
+model PaymentTransaction {
+  id                        String          @id @default(cuid())
+  candidateReference        String
+  candidateName             String
+  candidateEmail            String
+  candidateMobile           String
+  jobId                     String
+  jobTitle                  String
+  companyId                 String
+  companyName               String
+  applicationFee            Int             @default(20000)
+  currency                  String          @default("INR")
+  termsAcceptedAt           DateTime        @default(now())
+  refundPolicyAcceptedAt    DateTime        @default(now())
+  refundPolicySnapshot      String          @db.Text
+  gatewayOrderId            String?         @unique
+  gatewayPaymentId          String?         @unique
+  paymentMethod             PaymentMethod   @default(Razorpay)
+  manualPaymentReference    String?         @unique
+  manualPaymentSubmittedAt  DateTime?
+  manualPaymentReviewedAt   DateTime?
+  manualPaymentReviewedById String?
+  manualPaymentReviewNote   String?         @db.Text
+  paymentStatus             PaymentStatus   @default(Created)
+  paymentTimestamp          DateTime?
+  externalApplicationUrl    String          @db.Text
+  receiptReference          String          @unique
+  lookupTokenHash           String          @unique
+  idempotencyKey            String          @unique
+  refundStatus              RefundStatus?
+  gatewayRefundId           String?         @unique
+  refundRequestedAt         DateTime?
+  createdAt                 DateTime        @default(now())
+  updatedAt                 DateTime        @updatedAt
+  manualPaymentReviewer     AdminUser?      @relation("ManualPaymentReviewer", fields: [manualPaymentReviewedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  application               JobApplication?
+
+  @@unique([candidateReference, jobId])
+  @@index([paymentStatus, createdAt])
+  @@index([jobId, paymentStatus])
+  @@index([paymentMethod, paymentStatus])
+}
+
+model JobApplication {
+  id                   String               @id @default(cuid())
+  paymentTransactionId String               @unique
+  candidateName        String
+  candidateEmail       String
+  candidateMobile      String
+  education            String               @db.Text
+  workExperience       String               @db.Text
+  coverLetter          String?              @db.Text
+  status               JobApplicationStatus @default(Submitted)
+  dataSharingConsentAt DateTime             @default(now())
+  submittedAt          DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  paymentTransaction   PaymentTransaction   @relation(fields: [paymentTransactionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  files                JobApplicationFile[]
+
+  @@index([status, submittedAt])
+}
+
+model JobApplicationFile {
+  id            String                 @id @default(cuid())
+  applicationId String
+  kind          JobApplicationFileKind
+  originalName  String
+  mimeType      String
+  fileSize      Int
+  content       Bytes
+  createdAt     DateTime               @default(now())
+  application   JobApplication         @relation(fields: [applicationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([applicationId, kind])
+}
