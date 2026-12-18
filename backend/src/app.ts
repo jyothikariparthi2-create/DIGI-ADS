@@ -12,7 +12,12 @@ const helmet = require('helmet') as () => RequestHandler;
 export const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: env.CORS_ORIGIN }));
+app.use(cors({
+  origin: [
+    env.CORS_ORIGIN,
+    'https://frontend-psi-bay-ucpk6jq1xx.vercel.app',
+  ],
+}));
 app.use(express.json({
   limit: '1mb',
   verify: (req, _res, body) => {
