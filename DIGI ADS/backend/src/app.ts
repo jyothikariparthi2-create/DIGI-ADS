@@ -1,13 +1,17 @@
+import { createRequire } from 'node:module';
 import cors from 'cors';
 import express from 'express';
-import * as helmetModule from 'helmet';
+import type { RequestHandler } from 'express';
 import { env } from './config/env.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { apiRouter } from './routes/index.js';
 
+const require = createRequire(import.meta.url);
+const helmet = require('helmet') as () => RequestHandler;
+
 export const app = express();
 
-app.use(helmetModule.default());
+app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGIN }));
 app.use(express.json({
   limit: '1mb',
