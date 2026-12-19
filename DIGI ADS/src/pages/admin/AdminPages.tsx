@@ -1078,6 +1078,7 @@ function AdminContentList<T extends AdminContentItem>({
   items,
   publicRoute,
   apiEndpoint,
+  defaultStatus = 'draft',
 }: {
   title: string;
   description: string;
@@ -1085,6 +1086,7 @@ function AdminContentList<T extends AdminContentItem>({
   items: T[];
   publicRoute: string;
   apiEndpoint?: string;
+  defaultStatus?: PublicationStatus;
 }) {
   const { categories: jobCategories } = useJobCategories();
   const usesCompanyOptions = Boolean(apiEndpoint && items.some((item) => item.companyId !== undefined));
@@ -1213,7 +1215,7 @@ function AdminContentList<T extends AdminContentItem>({
     for (const [key, value] of Object.entries(data)) {
       const lowerKey = key.toLowerCase();
       if (key === 'id') continue;
-      if (key === 'status') data[key] = 'draft';
+      if (key === 'status') data[key] = defaultStatus;
       else if (key === 'isFeatured' || key === 'isActive' || key === 'isVerified') data[key] = false;
       else if (Array.isArray(value)) data[key] = [];
       else if (typeof value === 'number') data[key] = 0;
@@ -1367,7 +1369,9 @@ function AdminContentList<T extends AdminContentItem>({
               {companyOptions.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
             </select>
             {usesCompanyOptions && companyOptions.length === 0 && !companyOptionsError && (
-              <span className="block text-xs font-normal text-amber-700">Add a company in Manage Companies before creating this listing.</span>
+              <span className="block text-xs font-normal text-amber-700">
+                No companies found. <Link to={ROUTES.ADMIN_COMPANIES} className="font-semibold underline">Add a company</Link> before creating this listing.
+              </span>
             )}
           </>
         );
@@ -1758,6 +1762,7 @@ export function AdminManageAdvertisementsPage() {
         items={MOCK_ADVERTISEMENTS}
         publicRoute="/advertisements"
         apiEndpoint="/admin/advertisements/promotions"
+        defaultStatus="published"
       />
       <AdminPageHeader
         title="Manage Promotional Advertisements"
