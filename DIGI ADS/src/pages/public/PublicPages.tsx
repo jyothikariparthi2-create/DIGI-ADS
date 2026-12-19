@@ -57,7 +57,7 @@ import { CompanyCard } from '@/components/public/CompanyCard';
 import { CompanyFilterSidebar, type CompanyHiringStatus } from '@/components/public/CompanyFilterSidebar';
 import { handleExternalApplicationRedirect } from '@/services/clickTrackingService';
 import { apiClient } from '@/api/client';
-import type { Company, Internship, JobAdvertisement, PromotionalAdvertisement, RecruitmentCampaign, RecruitmentDrive, WalkInInterview } from '@/types';
+import type { Company, Internship, JobAdvertisement, PromotionalAd, PromotionalAdvertisement, RecruitmentCampaign, RecruitmentDrive, WalkInInterview } from '@/types';
 import {
   matchesExperience,
   matchesSalary,
@@ -5313,9 +5313,48 @@ export function CampaignDetailsPage() {
   );
 }
 
+function PlacementAdvertisementCard({ advertisement }: { advertisement: PromotionalAd }) {
+  const [imageUnavailable, setImageUnavailable] = useState(false);
+  const onView = () => handleExternalApplicationRedirect({
+    entityType: 'promo-ad',
+    entityId: advertisement.id,
+    targetUrl: advertisement.targetUrl,
+    employerName: advertisement.advertiserName,
+    persistClickEvent: true,
+  });
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-orange-200 bg-white shadow-sm">
+      <div className="relative flex min-h-44 items-end overflow-hidden bg-gradient-to-br from-indigo-950 via-indigo-800 to-violet-700 p-5">
+        {!imageUnavailable && (
+          <img
+            src={advertisement.imageUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            onError={() => setImageUnavailable(true)}
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-indigo-950/45 to-transparent" />
+        <div className="relative">
+          <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">Sponsored</span>
+          <h3 className="mt-3 font-display text-lg font-bold text-white">{advertisement.title}</h3>
+          {advertisement.subtitle && <p className="mt-1 text-sm text-indigo-100">{advertisement.subtitle}</p>}
+          <p className="mt-2 text-xs text-indigo-200">By {advertisement.advertiserName}</p>
+        </div>
+      </div>
+      <div className="p-4">
+        <Button type="button" onClick={onView} className="w-full bg-orange-600 text-white hover:bg-orange-700">
+          Visit Advertiser <ExternalLink className="h-4 w-4" />
+        </Button>
+      </div>
+    </article>
+  );
+}
+
 export function AdvertisementsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [advertisements, setAdvertisements] = useState<PromotionalAdvertisement[]>([]);
+  const [placementAdvertisements, setPlacementAdvertisements] = useState<PromotionalAd[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -5325,20 +5364,29 @@ export function AdvertisementsPage() {
     let active = true;
     setIsLoading(true);
     setLoadError(false);
-    apiClient.get<{ items: PromotionalAdvertisement[] }>('/advertisements')
-      .then(({ data }) => {
-        if (active) setAdvertisements(data.items);
-      })
-      .catch((error: unknown) => {
-        console.error('Unable to load public advertisements.', error);
-        if (active) {
-          setAdvertisements([]);
-          setLoadError(true);
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
+    Promise.allSettled([
+      apiClient.get<{ items: PromotionalAdvertisement[] }>('/advertisements'),
+      apiClient.get<{ items: PromotionalAd[] }>('/advertisements/promotional-ads'),
+    ]).then(([promotionsResult, placementsResult]) => {
+      if (!active) return;
+      if (promotionsResult.status === 'fulfilled') {
+        setAdvertisements(promotionsResult.value.data.items);
+      } else {
+        console.error('Unable to load public advertisements.', promotionsResult.reason);
+        setAdvertisements([]);
+      }
+      if (placementsResult.status === 'fulfilled') {
+        setPlacementAdvertisements(placementsResult.value.data.items);
+      } else {
+        console.error('Unable to load public placement advertisements.', placementsResult.reason);
+        setPlacementAdvertisements([]);
+      }
+      setLoadError(
+        promotionsResult.status === 'rejected' && placementsResult.status === 'rejected',
+      );
+    }).finally(() => {
+      if (active) setIsLoading(false);
+    });
     return () => {
       active = false;
     };
@@ -5413,6 +5461,11 @@ export function AdvertisementsPage() {
 
   const hasActiveFilters = !!(urlSearch || urlCategories.length);
   const featuredAds = sortedAds.filter(a => a.isFeatured).slice(0, 3);
+  const filteredPlacementAdvertisements = placementAdvertisements.filter((ad) => {
+    if (!urlSearch.trim()) return true;
+    const query = urlSearch.toLowerCase();
+    return [ad.title, ad.subtitle, ad.advertiserName].some((value) => value.toLowerCase().includes(query));
+  });
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-orange-50/30">
@@ -5486,7 +5539,7 @@ export function AdvertisementsPage() {
             <h2 className="font-display text-xl font-bold text-slate-900">
               {hasActiveFilters ? 'Search Results' : 'All Advertisements'}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">{sortedAds.length} available</p>
+            <p className="mt-1 text-sm text-slate-600">{sortedAds.length + filteredPlacementAdvertisements.length} available</p>
           </div>
           <div className="flex items-center gap-3">
             <select
@@ -5528,10 +5581,20 @@ export function AdvertisementsPage() {
             <p>Unable to load advertisements. Check your connection and try again.</p>
             <button type="button" onClick={() => setReloadKey((key) => key + 1)} className="mt-4 rounded-lg bg-white px-4 py-2 font-semibold text-rose-700 shadow-sm">Retry</button>
           </div>
-        ) : paginatedAds.length > 0 ? (
+        ) : paginatedAds.length > 0 || filteredPlacementAdvertisements.length > 0 ? (
           <>
+            {filteredPlacementAdvertisements.length > 0 && (
+              <section className="mb-10" aria-label="Sponsored advertisements">
+                <h3 className="mb-5 font-display text-lg font-bold text-slate-900">Sponsored Advertisements</h3>
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredPlacementAdvertisements.map((ad) => (
+                    <PlacementAdvertisementCard key={ad.id} advertisement={ad} />
+                  ))}
+                </div>
+              </section>
+            )}
             {/* Grouped by category view when no search */}
-            {!hasActiveFilters && urlSort === 'featured' ? (
+            {paginatedAds.length > 0 && !hasActiveFilters && urlSort === 'featured' ? (
               <div className="space-y-12">
                 {Object.entries(groupedByCategory).map(([category, ads]) => (
                   <div key={category}>
@@ -5548,11 +5611,11 @@ export function AdvertisementsPage() {
                   </div>
                 ))}
               </div>
-            ) : (
+            ) : paginatedAds.length > 0 ? (
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {paginatedAds.map(ad => <AdvertisementCard key={ad.id} advertisement={ad} />)}
               </div>
-            )}
+            ) : null}
 
             {/* Pagination (only in flat view) */}
             {hasActiveFilters && totalPages > 1 && (
