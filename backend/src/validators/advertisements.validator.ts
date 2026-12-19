@@ -5,6 +5,21 @@ const httpUrl = z.string().trim().url().refine((value) => {
   return protocol === 'http:' || protocol === 'https:';
 }, 'Use an HTTP or HTTPS URL.');
 
+const imageSource = z.string()
+  .trim()
+  .max(900_000, 'Base64 images must be 900 KB or smaller.')
+  .refine((value) => {
+    if (/^data:/i.test(value)) {
+      return /^data:image\/(?:jpeg|png|gif|webp);base64,(?=[A-Za-z0-9+/])(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/i.test(value);
+    }
+    try {
+      const protocol = new URL(value).protocol;
+      return protocol === 'http:' || protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'Use an HTTP(S) image URL or a base64 PNG, JPEG, GIF, or WebP image.');
+
 const optionalHttpUrl = z.union([z.literal(''), httpUrl]).optional();
 
 const dateOnly = z.string()
@@ -18,7 +33,7 @@ const promotionalAdFields = {
   title: z.string().trim().min(1).max(200),
   subtitle: z.string().trim().max(500),
   advertiserName: z.string().trim().min(1).max(200),
-  imageUrl: httpUrl,
+  imageUrl: imageSource,
   targetUrl: httpUrl,
   placement: z.enum(['hero-banner', 'sidebar', 'feed-inline']),
   isActive: z.boolean(),

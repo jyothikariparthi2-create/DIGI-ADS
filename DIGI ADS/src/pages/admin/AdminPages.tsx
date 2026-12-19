@@ -1673,6 +1673,10 @@ export function AdminManageAdvertisementsPage() {
   const createAdvertisement = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!adForm.title.trim()) return;
+    if (/^data:image\//i.test(adForm.imageUrl) && adForm.imageUrl.length > 900_000) {
+      toast.error('Base64 images must be 900 KB or smaller. Use a hosted image URL for larger files.');
+      return;
+    }
     setIsAdSaving(true);
     try {
       const { data } = await apiClient.post<{ item: PromotionalAd }>('/admin/advertisements/placements', {
@@ -1690,7 +1694,10 @@ export function AdminManageAdvertisementsPage() {
       toast.success('Advertisement created.');
     } catch (error: unknown) {
       console.error('Unable to create placement advertisement.', error);
-      toast.error('The advertisement could not be created. Check its fields and try again.');
+      toast.error(getAdminSaveErrorMessage(
+        error,
+        'The advertisement could not be created. Check its fields and try again.',
+      ));
     } finally {
       setIsAdSaving(false);
     }
@@ -1712,6 +1719,10 @@ export function AdminManageAdvertisementsPage() {
   const saveAd = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editingAd || !adForm.title.trim()) return;
+    if (/^data:image\//i.test(adForm.imageUrl) && adForm.imageUrl.length > 900_000) {
+      toast.error('Base64 images must be 900 KB or smaller. Use a hosted image URL for larger files.');
+      return;
+    }
     setIsAdSaving(true);
     try {
       const { data } = await apiClient.patch<{ item: PromotionalAd }>(
@@ -1731,7 +1742,10 @@ export function AdminManageAdvertisementsPage() {
       toast.success('Advertisement updated.');
     } catch (error: unknown) {
       console.error('Unable to update placement advertisement.', error);
-      toast.error('The advertisement could not be updated. Check its fields and try again.');
+      toast.error(getAdminSaveErrorMessage(
+        error,
+        'The advertisement could not be updated. Check its fields and try again.',
+      ));
     } finally {
       setIsAdSaving(false);
     }
@@ -1842,8 +1856,8 @@ export function AdminManageAdvertisementsPage() {
             <input value={adForm.advertiserName} onChange={(event) => setAdForm((current) => ({ ...current, advertiserName: event.target.value }))} className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5" />
           </label>
           <label className="space-y-1.5 text-sm font-medium text-slate-700">
-            Image URL
-            <input type="url" value={adForm.imageUrl} onChange={(event) => setAdForm((current) => ({ ...current, imageUrl: event.target.value }))} placeholder="Leave blank to generate a title banner" className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5" />
+            Image URL or base64 image
+            <input type="text" inputMode="url" value={adForm.imageUrl} onChange={(event) => setAdForm((current) => ({ ...current, imageUrl: event.target.value }))} placeholder="https://... or data:image/jpeg;base64,... (max 900 KB)" className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5" />
           </label>
           <label className="space-y-1.5 text-sm font-medium text-slate-700">
             Destination URL
@@ -1878,8 +1892,8 @@ export function AdminManageAdvertisementsPage() {
           <label className="space-y-1.5 text-sm font-medium text-slate-700">Advertiser name
             <input value={adForm.advertiserName} onChange={(event) => setAdForm((current) => ({ ...current, advertiserName: event.target.value }))} className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5" />
           </label>
-          <label className="space-y-1.5 text-sm font-medium text-slate-700">Image URL
-            <input type="url" value={adForm.imageUrl} onChange={(event) => setAdForm((current) => ({ ...current, imageUrl: event.target.value }))} className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5" />
+          <label className="space-y-1.5 text-sm font-medium text-slate-700">Image URL or base64 image
+            <input type="text" inputMode="url" value={adForm.imageUrl} onChange={(event) => setAdForm((current) => ({ ...current, imageUrl: event.target.value }))} placeholder="HTTP(S) URL or base64 image (max 900 KB)" className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5" />
           </label>
           <label className="space-y-1.5 text-sm font-medium text-slate-700">Destination URL
             <input required type="url" value={adForm.targetUrl} onChange={(event) => setAdForm((current) => ({ ...current, targetUrl: event.target.value }))} className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5" />
