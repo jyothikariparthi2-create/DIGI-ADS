@@ -571,6 +571,45 @@ function PromoAdCard({ ad }: { ad: PromotionalAd }) {
   );
 }
 
+function HeroPlacementAd({ ad }: { ad: PromotionalAd }) {
+  const [imageUnavailable, setImageUnavailable] = useState(false);
+  const onView = () =>
+    handleExternalApplicationRedirect({
+      entityType: 'promo-ad',
+      entityId: ad.id,
+      targetUrl: ad.targetUrl,
+      employerName: ad.advertiserName,
+      persistClickEvent: true,
+    });
+
+  return (
+    <article className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-950 via-indigo-800 to-violet-700 shadow-lg">
+      {!imageUnavailable && (
+        <img
+          src={ad.imageUrl}
+          alt=""
+          className="absolute inset-0 -z-10 h-full w-full object-cover"
+          onError={() => setImageUnavailable(true)}
+        />
+      )}
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950/90 via-indigo-950/75 to-indigo-900/35" />
+      <div className="flex min-h-52 flex-col items-start justify-center gap-5 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-10">
+        <div className="max-w-2xl">
+          <span className="inline-flex rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-semibold text-white/90">
+            Sponsored
+          </span>
+          <h2 className="mt-3 font-display text-2xl font-bold text-white sm:text-3xl">{ad.title}</h2>
+          {ad.subtitle && <p className="mt-2 text-sm text-indigo-100 sm:text-base">{ad.subtitle}</p>}
+          <p className="mt-2 text-xs text-indigo-200">By {ad.advertiserName}</p>
+        </div>
+        <Button type="button" onClick={onView} className="shrink-0 bg-white text-indigo-800 hover:bg-indigo-50">
+          Learn More <ExternalLink className="h-4 w-4" />
+        </Button>
+      </div>
+    </article>
+  );
+}
+
 /* ── Recruitment drive card ───────────────────────────────────────────── */
 function DriveCard({ drive }: { drive: RecruitmentDrive }) {
   const onView = () =>
@@ -757,7 +796,8 @@ export default function HomePage() {
   const featuredJobs = MOCK_JOBS.filter((j) => j.isFeatured).slice(0, 6);
   const sortedJobs = getSortedJobs();
   const latestJobs   = sortedJobs.slice(0, 8);
-  const activeAds = placementAds;
+  const heroBannerAds = placementAds.filter((ad) => ad.placement === 'hero-banner');
+  const feedAds = placementAds.filter((ad) => ad.placement !== 'hero-banner');
 
   useEffect(() => {
     let active = true;
@@ -1050,6 +1090,14 @@ export default function HomePage() {
         </div>
       </section>
 
+      {heroBannerAds.length > 0 && (
+        <section className="bg-white py-6 sm:py-8" aria-label="Sponsored advertisements">
+          <Container className="space-y-4">
+            {heroBannerAds.map((ad) => <HeroPlacementAd key={ad.id} ad={ad} />)}
+          </Container>
+        </section>
+      )}
+
       {/* ══ 2. STATS ═══════════════════════════════════════════════════ */}
       <StatsStrip />
 
@@ -1219,7 +1267,7 @@ export default function HomePage() {
             {placementAdsLoadError && (
               <p role="alert" className="text-sm text-slate-500">Placement advertisements are temporarily unavailable.</p>
             )}
-            {activeAds.map((ad) => <PromoAdCard key={ad.id} ad={ad} />)}
+            {feedAds.map((ad) => <PromoAdCard key={ad.id} ad={ad} />)}
           </div>
 
           {drives.length > 0 && (
